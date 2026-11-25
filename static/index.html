@@ -1,81 +1,229 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-slate-50">
+<html lang="en" class="h-full bg-[#e3e6e6]">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Be Ready UK | Emergency Preparedness & Kits</title>
+    <title>rare-goods.uk | Specialty Food Imports & UK Preparedness</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/store.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>[x-cloak] { display: none !important; }</style>
 </head>
-<body class="h-full font-sans antialiased text-slate-900 flex flex-col justify-between" x-data="storeApp()">
+<body class="min-h-full font-sans antialiased text-slate-900 flex flex-col justify-between bg-[#e3e6e6]"
+      x-data="{ ...storeApp(), drawerOpen: false, searchQuery: '' }">
 
-    <!-- Top Navigation -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div class="bg-amber-500 text-slate-950 font-black p-2.5 rounded-xl text-lg tracking-wider shadow-inner">UK</div>
-                <div>
-                    <h1 class="text-xl font-black tracking-tight text-slate-900">BE READY <span class="text-amber-600">UK</span></h1>
-                    <p class="text-xs text-slate-500 font-medium">GOV.UK & Red Cross Aligned Preparedness</p>
+    <!-- Top Dark Utility Header -->
+    <header class="sticky top-0 z-40 shadow-md">
+        <div class="bg-[#131921] text-white">
+            <div class="max-w-[1440px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-3">
+                <!-- Brand + Deliver To -->
+                <div class="flex items-center gap-3 shrink-0">
+                    <a href="#" @click.prevent="activeTab = 'combos'" class="flex items-center gap-2 border border-transparent hover:border-white/40 rounded px-2 py-1 transition">
+                        <span class="bg-amber-400 text-slate-950 font-black px-2 py-0.5 rounded text-xs tracking-wider">RG.UK</span>
+                        <span class="text-base sm:text-lg font-black tracking-tight whitespace-nowrap">rare-goods<span class="text-amber-400">.uk</span></span>
+                    </a>
+
+                    <button @click="user ? openAuthModal('login') : openAuthModal('login')"
+                            class="hidden sm:flex flex-col text-left border border-transparent hover:border-white/40 rounded px-2 py-1 transition leading-tight whitespace-nowrap">
+                        <span class="text-[11px] text-slate-300">
+                            Deliver to <strong class="text-white" x-text="user ? user.full_name.split(' ')[0] : 'UK'"></strong>
+                        </span>
+                        <span class="text-xs font-bold text-white" x-text="user?.postcode ? user.postcode : 'Glasgow G20 · UK'"></span>
+                    </button>
+                </div>
+
+                <!-- Search Bar -->
+                <div class="order-3 lg:order-2 w-full lg:flex-1 max-w-3xl flex items-center bg-white rounded-md overflow-hidden focus-within:ring-2 focus-within:ring-amber-400">
+                    <span class="hidden sm:inline-block bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-2.5 border-r border-slate-300 whitespace-nowrap"
+                          x-text="activeTab === 'combos' ? 'Combos' : (activeTab === 'custom' ? 'Custom Box' : 'Partner Gear')"></span>
+                    <input type="text"
+                           x-model="searchQuery"
+                           placeholder="Search rare-goods.uk specialty imports, kits & gear..."
+                           class="w-full px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-none">
+                    <button x-show="searchQuery" @click="searchQuery = ''" type="button"
+                            class="px-2.5 text-xs font-bold text-slate-400 hover:text-slate-700">&times;</button>
+                    <div class="bg-amber-400 text-slate-950 px-3.5 py-2 text-sm font-black select-none">🔍</div>
+                </div>
+
+                <!-- Account + Basket -->
+                <div class="order-2 lg:order-3 flex items-center gap-2 shrink-0">
+                    <template x-if="!user">
+                        <button @click="openAuthModal('login')"
+                                class="text-left border border-transparent hover:border-white/40 rounded px-2.5 py-1 transition leading-tight whitespace-nowrap">
+                            <span class="block text-[11px] text-slate-300">Hello, sign in</span>
+                            <span class="block text-xs font-bold text-white">Account &amp; Join</span>
+                        </button>
+                    </template>
+
+                    <template x-if="user">
+                        <div class="flex items-center gap-2 border border-white/20 bg-white/5 rounded px-2.5 py-1 leading-tight whitespace-nowrap">
+                            <div>
+                                <span class="block text-[11px] text-amber-300 font-semibold">Hello, <span x-text="user.full_name.split(' ')[0]"></span></span>
+                                <span class="block text-xs font-bold text-white" x-text="user.postcode || 'Member'"></span>
+                            </div>
+                            <button @click="logout()" class="text-[11px] text-slate-300 hover:text-amber-300 underline ml-1">Sign out</button>
+                        </div>
+                    </template>
+
+                    <button @click="cartOpen = true"
+                            class="flex items-center gap-1.5 border border-transparent hover:border-white/40 rounded px-2.5 py-1.5 transition whitespace-nowrap">
+                        <span class="text-lg leading-none">🛒</span>
+                        <span class="bg-amber-400 text-slate-950 text-xs font-black px-2 py-0.5 rounded-full" x-text="cartCount">0</span>
+                        <span class="hidden sm:inline text-xs font-bold text-white">Basket</span>
+                    </button>
                 </div>
             </div>
+        </div>
 
-            <!-- Tab Navigation Links -->
-            <nav class="hidden md:flex items-center gap-2 bg-slate-100 p-1.5 rounded-2xl border border-slate-200">
-                <button @click="activeTab = 'combos'" :class="activeTab === 'combos' ? 'bg-white text-slate-900 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-900'" class="px-5 py-2 rounded-xl text-sm transition">1. Ready-Made Combos</button>
-                <button @click="activeTab = 'custom'" :class="activeTab === 'custom' ? 'bg-white text-slate-900 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-900'" class="px-5 py-2 rounded-xl text-sm transition">2. Build Your Own Kit</button>
-                <button @click="activeTab = 'amazon'" :class="activeTab === 'amazon' ? 'bg-white text-slate-900 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-900'" class="px-5 py-2 rounded-xl text-sm transition">3. Shop on Amazon</button>
-            </nav>
+        <!-- Secondary Sub-Nav Bar with Drawer & Tab Links -->
+        <div class="bg-[#232f3e] text-white text-xs border-t border-white/10">
+            <div class="max-w-[1440px] mx-auto px-3 sm:px-5 h-10 flex items-center justify-between gap-4 overflow-x-auto">
+                <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+                    <button @click="drawerOpen = true"
+                            class="flex items-center gap-1.5 font-bold px-2.5 py-1 rounded border border-transparent hover:border-white/40 whitespace-nowrap">
+                        <span>☰</span>
+                        <span>All</span>
+                    </button>
 
-            <!-- Cart Trigger Button -->
-            <button @click="cartOpen = true" class="relative bg-slate-900 hover:bg-slate-800 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2 shadow-sm">
-                <span>🛒 Cart</span>
-                <span class="bg-amber-500 text-slate-950 text-xs font-black px-2 py-0.5 rounded-full" x-text="cartCount">0</span>
-            </button>
+                    <button @click="activeTab = 'combos'"
+                            :class="activeTab === 'combos' ? 'bg-amber-400 text-slate-950 font-bold' : 'text-slate-100 hover:border-white/40 border border-transparent'"
+                            class="px-3 py-1 rounded transition whitespace-nowrap">
+                        Curated Combos
+                    </button>
+
+                    <button @click="activeTab = 'custom'"
+                            :class="activeTab === 'custom' ? 'bg-amber-400 text-slate-950 font-bold' : 'text-slate-100 hover:border-white/40 border border-transparent'"
+                            class="px-3 py-1 rounded transition whitespace-nowrap">
+                        Build Your Own Box
+                    </button>
+
+                    <button @click="activeTab = 'amazon'"
+                            :class="activeTab === 'amazon' ? 'bg-amber-400 text-slate-950 font-bold' : 'text-slate-100 hover:border-white/40 border border-transparent'"
+                            class="px-3 py-1 rounded transition whitespace-nowrap">
+                        Partner Essentials
+                    </button>
+
+                    <button @click="user ? openAuthModal('login') : openAuthModal('register')"
+                            class="hidden md:inline-block px-3 py-1 rounded text-slate-200 hover:text-white border border-transparent hover:border-white/40 transition whitespace-nowrap"
+                            x-text="user ? 'Member Profile' : 'Create Account'"></button>
+                </div>
+
+                <span class="hidden sm:inline text-[11px] font-semibold text-amber-300 whitespace-nowrap">
+                    UK Dispatch · Specialty Imports &amp; Resilience
+                </span>
+            </div>
         </div>
     </header>
 
-    <!-- Mobile Nav Bar -->
-    <div class="md:hidden bg-white border-b border-slate-200 px-4 py-2 flex justify-around shadow-inner">
-        <button @click="activeTab = 'combos'" :class="activeTab === 'combos' ? 'text-amber-600 font-bold border-b-2 border-amber-600 pb-1' : 'text-slate-600'" class="text-xs">Combos</button>
-        <button @click="activeTab = 'custom'" :class="activeTab === 'custom' ? 'text-amber-600 font-bold border-b-2 border-amber-600 pb-1' : 'text-slate-600'" class="text-xs">Custom Kit</button>
-        <button @click="activeTab = 'amazon'" :class="activeTab === 'amazon' ? 'text-amber-600 font-bold border-b-2 border-amber-600 pb-1' : 'text-slate-600'" class="text-xs">Amazon Gear</button>
+    <!-- Slide-Out Left Navigation Drawer ("All") -->
+    <div x-show="drawerOpen" x-cloak class="fixed inset-0 z-50 flex">
+        <div @click="drawerOpen = false" class="fixed inset-0 bg-slate-950/60"></div>
+        <aside class="relative w-80 max-w-[85vw] bg-white h-full shadow-2xl flex flex-col justify-between overflow-y-auto z-10">
+            <div>
+                <div class="bg-[#232f3e] text-white px-5 py-4 flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-7 h-7 rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center text-xs">👤</span>
+                        <span class="font-bold text-sm" x-text="user ? 'Hello, ' + user.full_name.split(' ')[0] : 'Hello, sign in'"></span>
+                    </div>
+                    <button @click="drawerOpen = false" class="text-slate-300 hover:text-white text-xl font-bold leading-none">&times;</button>
+                </div>
+
+                <div class="py-3 border-b border-slate-200">
+                    <p class="px-5 py-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-900">Storefront Sections</p>
+                    <button @click="activeTab = 'combos'; drawerOpen = false"
+                            :class="activeTab === 'combos' ? 'bg-amber-50 text-amber-900 font-bold' : 'text-slate-700 hover:bg-slate-100'"
+                            class="w-full flex items-center justify-between px-5 py-2.5 text-sm transition">
+                        <span>Curated Combos</span>
+                        <span>&rsaquo;</span>
+                    </button>
+                    <button @click="activeTab = 'custom'; drawerOpen = false"
+                            :class="activeTab === 'custom' ? 'bg-amber-50 text-amber-900 font-bold' : 'text-slate-700 hover:bg-slate-100'"
+                            class="w-full flex items-center justify-between px-5 py-2.5 text-sm transition">
+                        <span>Build Your Own Box</span>
+                        <span>&rsaquo;</span>
+                    </button>
+                    <button @click="activeTab = 'amazon'; drawerOpen = false"
+                            :class="activeTab === 'amazon' ? 'bg-amber-50 text-amber-900 font-bold' : 'text-slate-700 hover:bg-slate-100'"
+                            class="w-full flex items-center justify-between px-5 py-2.5 text-sm transition">
+                        <span>Partner Essentials</span>
+                        <span>&rsaquo;</span>
+                    </button>
+                </div>
+
+                <div class="py-3">
+                    <p class="px-5 py-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-900">Your Account &amp; Basket</p>
+                    <button @click="drawerOpen = false; openAuthModal('login')"
+                            class="w-full flex items-center justify-between px-5 py-2.5 text-sm text-slate-700 hover:bg-slate-100 transition">
+                        <span x-text="user ? 'Account Details (' + user.email + ')' : 'Sign In / Create Account'"></span>
+                        <span>&rsaquo;</span>
+                    </button>
+                    <button @click="drawerOpen = false; cartOpen = true"
+                            class="w-full flex items-center justify-between px-5 py-2.5 text-sm text-slate-700 hover:bg-slate-100 transition">
+                        <span>Shopping Basket (<span x-text="cartCount">0</span>)</span>
+                        <span>&rsaquo;</span>
+                    </button>
+                    <button x-show="user" @click="logout(); drawerOpen = false"
+                            class="w-full flex items-center justify-between px-5 py-2.5 text-sm text-red-600 hover:bg-red-50 transition">
+                        <span>Sign Out</span>
+                        <span>&rsaquo;</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-4 bg-slate-50 border-t border-slate-200 text-xs text-slate-500">
+                rare-goods.uk · UK Delivery
+            </div>
+        </aside>
     </div>
 
     <!-- Main Content Area -->
-    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 w-full">
+    <main class="flex-grow max-w-[1440px] mx-auto px-3 sm:px-5 py-6 w-full">
 
-        <!-- ================= PILLAR 1: READY-MADE COMBOS ================= -->
+        <!-- ================= TAB 1: CURATED COMBOS ================= -->
         <section x-show="activeTab === 'combos'" x-transition.opacity>
-            <div class="mb-10 text-center max-w-2xl mx-auto">
-                <span class="text-xs font-bold uppercase tracking-widest bg-amber-100 text-amber-800 px-3 py-1 rounded-full">Official Tiers</span>
-                <h2 class="text-3xl font-black text-slate-900 mt-3">Ready-Made Emergency Combos</h2>
-                <p class="text-slate-600 mt-2 text-sm">Curated precisely to official GOV.UK and British Red Cross resilience guidelines. Choose your tier and secure your household instantly.</p>
+            <div class="bg-white border border-slate-200 rounded-md px-5 py-4 mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shadow-sm">
+                <div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded">Curated Combos</span>
+                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">Specialty Imports &amp; Preparedness Combos</h2>
+                </div>
+                <p class="text-xs text-slate-600 max-w-md">Small-batch pantry provisions and household resilience packs curated for UK dispatch.</p>
             </div>
 
-            <!-- Combos Grid -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-                <template x-for="bundle in bundles" :key="bundle.id">
-                    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between hover:shadow-md transition">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <template x-for="bundle in bundles.filter(b => !searchQuery.trim() || (b.title + ' ' + b.category + ' ' + b.tagline).toLowerCase().includes(searchQuery.toLowerCase()))" :key="bundle.id">
+                    <div class="bg-white rounded-md border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between hover:border-slate-300 transition">
                         <div>
-                            <!-- Bundle Header Image -->
-                            <div x-show="bundle.image_url" class="h-48 bg-slate-100 overflow-hidden border-b border-slate-100">
-                                <img :src="bundle.image_url" :alt="bundle.title" class="w-full h-full object-cover">
+                            <div class="h-44 overflow-hidden border-b border-slate-200 relative flex flex-col justify-between p-4"
+                                 :class="bundle.title.includes('7') ? 'bg-gradient-to-br from-amber-900 via-amber-800 to-slate-900 text-white' : (bundle.title.includes('12') ? 'bg-gradient-to-br from-slate-800 via-slate-700 to-blue-950 text-white' : 'bg-gradient-to-br from-emerald-900 via-slate-800 to-slate-900 text-white')">
+                                <img x-show="bundle.image_url && !bundle._imgFailed"
+                                     :src="bundle.image_url"
+                                     :alt="bundle.title"
+                                     @error="bundle._imgFailed = true"
+                                     class="absolute inset-0 w-full h-full object-cover">
+                                <div x-show="!bundle.image_url || bundle._imgFailed" class="relative z-10 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                                    <span>rare-goods.uk Kit</span>
+                                    <span class="bg-black/30 px-2 py-0.5 rounded text-white" x-text="(bundle.items ? bundle.items.length : 0) + ' Items'"></span>
+                                </div>
+                                <div x-show="!bundle.image_url || bundle._imgFailed" class="relative z-10">
+                                    <p class="text-xs uppercase tracking-widest text-white/75 font-semibold" x-text="bundle.category"></p>
+                                    <p class="text-lg font-black leading-tight mt-0.5" x-text="bundle.title"></p>
+                                </div>
                             </div>
-                            <div class="p-6">
-                                <span class="text-xs font-semibold px-3 py-1 bg-slate-100 text-slate-600 rounded-full" x-text="bundle.category"></span>
-                                <h3 class="text-xl font-bold text-slate-900 mt-4" x-text="bundle.title"></h3>
-                                <p class="text-slate-600 text-sm mt-2" x-text="bundle.tagline"></p>
+                            <div class="p-4">
+                                <span class="text-[11px] font-semibold px-2 py-0.5 bg-slate-100 text-slate-600 rounded" x-text="bundle.category"></span>
+                                <h3 class="text-base font-bold text-slate-900 mt-2 leading-snug" x-text="bundle.title"></h3>
+                                <p class="text-xs text-slate-600 mt-1.5 line-clamp-2" x-text="bundle.tagline"></p>
                             </div>
                         </div>
-                        <div class="p-6 bg-slate-50 border-t border-slate-100">
-                            <div class="flex items-center justify-between mb-4">
-                                <span class="text-xs font-bold uppercase text-slate-400 tracking-wider"><span x-text="bundle.items ? bundle.items.length : 0"></span> Essential Items</span>
-                                <span class="text-2xl font-black text-slate-900">£<span x-text="bundle.bundle_price.toFixed(2)"></span></span>
+                        <div class="p-4 pt-3 bg-slate-50/70 border-t border-slate-100">
+                            <div class="flex items-baseline justify-between mb-3">
+                                <span class="text-[11px] font-semibold text-slate-500"><span x-text="bundle.items ? bundle.items.length : 0"></span> items</span>
+                                <span class="text-xl font-black text-slate-900">£<span x-text="bundle.bundle_price.toFixed(2)"></span></span>
                             </div>
-                            <div class="flex gap-3">
-                                <button @click="openBundleModal(bundle)" class="flex-1 bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 py-3 rounded-xl font-semibold text-sm transition">View Details</button>
-                                <button @click="addBundleToCart(bundle)" class="flex-1 bg-slate-900 hover:bg-slate-800 text-white py-3 rounded-xl font-semibold text-sm transition shadow-sm">Add to Cart</button>
+                            <div class="flex gap-2">
+                                <button @click="openBundleModal(bundle)" class="flex-1 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 py-2 rounded-md font-semibold text-xs transition">Details</button>
+                                <button @click="addBundleToCart(bundle)" class="flex-1 bg-amber-400 hover:bg-amber-500 text-slate-950 py-2 rounded-md font-bold text-xs transition">Add to Basket</button>
                             </div>
                         </div>
                     </div>
@@ -83,376 +231,239 @@
             </div>
         </section>
 
-        <!-- ================= PILLAR 2: BUILD YOUR OWN KIT ================= -->
+        <!-- ================= TAB 2: BUILD YOUR OWN BOX ================= -->
         <section x-show="activeTab === 'custom'" x-transition.opacity class="pb-24">
-            <div class="mb-10 text-center max-w-2xl mx-auto">
-                <span class="text-xs font-bold uppercase tracking-widest bg-blue-100 text-blue-800 px-3 py-1 rounded-full">Custom Planner</span>
-                <h2 class="text-3xl font-black text-slate-900 mt-3">Build Your Own Emergency Kit</h2>
-                <p class="text-slate-600 mt-2 text-sm">Select individual certified gear items to tailor a custom resilience pack for your exact household requirements.</p>
+            <div class="bg-white border border-slate-200 rounded-md px-5 py-4 mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shadow-sm">
+                <div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-blue-800 bg-blue-100 px-2.5 py-0.5 rounded">Build Your Own Box</span>
+                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">Custom Provision &amp; Resilience Box</h2>
+                </div>
+                <p class="text-xs text-slate-600 max-w-md">Pick individual items and quantities to build a custom box.</p>
             </div>
 
-            <!-- Inventory Grid -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                <template x-for="item in inventoryItems" :key="item.id">
-                    <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-md transition">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <template x-for="item in inventoryItems.filter(i => !searchQuery.trim() || (i.name + ' ' + (i.category || '') + ' ' + (i.description || '')).toLowerCase().includes(searchQuery.toLowerCase()))" :key="item.id">
+                    <div class="bg-white rounded-md border border-slate-200 overflow-hidden flex flex-col justify-between shadow-sm hover:border-slate-300 transition">
                         <div>
-                            <!-- Product Image -->
-                            <div x-show="item.image_url" class="h-44 bg-slate-100 overflow-hidden border-b border-slate-100">
-                                <img :src="item.image_url" :alt="item.name" class="w-full h-full object-cover">
+                            <div class="h-40 bg-slate-100 overflow-hidden border-b border-slate-100 flex items-center justify-center">
+                                <img x-show="item.image_url" :src="item.image_url" :alt="item.name" class="w-full h-full object-cover">
+                                <span x-show="!item.image_url" class="text-xs font-bold text-slate-400">rare-goods.uk</span>
                             </div>
-                            <div class="p-5">
-                                <!-- Category Badge -->
-                                <span x-show="item.category" class="inline-block text-[11px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-md mb-2" x-text="item.category"></span>
-
+                            <div class="p-4">
+                                <span x-show="item.category" class="inline-block text-[10px] font-bold uppercase tracking-wider text-blue-800 bg-blue-50 px-2 py-0.5 rounded mb-1.5" x-text="item.category"></span>
                                 <div class="flex justify-between items-start gap-2">
-                                    <h4 class="font-bold text-slate-900" x-text="item.name"></h4>
-                                    <span class="text-amber-600 font-bold">£<span x-text="item.individual_price.toFixed(2)"></span></span>
+                                    <h4 class="font-bold text-sm text-slate-900 leading-snug" x-text="item.name"></h4>
+                                    <span class="text-amber-700 font-black text-sm shrink-0">£<span x-text="item.individual_price.toFixed(2)"></span></span>
                                 </div>
-                                <p class="text-xs text-slate-500 mt-2" x-text="item.description"></p>
+                                <p class="text-xs text-slate-500 mt-1.5 line-clamp-2" x-text="item.description"></p>
                             </div>
                         </div>
-                        <div class="px-5 pb-5 pt-4 border-t border-slate-100 flex items-center justify-between">
-                            <div class="flex items-center gap-2">
-                                <button @click="updateCustomQty(item, -1)" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 font-bold hover:bg-slate-200">-</button>
-                                <span class="w-6 text-center font-semibold text-sm" x-text="getCustomQty(item.id)"></span>
-                                <button @click="updateCustomQty(item, 1)" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 font-bold hover:bg-slate-200">+</button>
+                        <div class="px-4 pb-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5">
+                                <button @click="updateCustomQty(item, -1)" class="w-7 h-7 rounded bg-slate-100 text-slate-800 font-bold hover:bg-slate-200 text-xs">-</button>
+                                <span class="w-5 text-center font-bold text-xs" x-text="getCustomQty(item.id)"></span>
+                                <button @click="updateCustomQty(item, 1)" class="w-7 h-7 rounded bg-slate-100 text-slate-800 font-bold hover:bg-slate-200 text-xs">+</button>
                             </div>
-                            <button @click="addToCustomKit(item)" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-semibold transition">Add to Kit</button>
+                            <button @click="addToCustomKit(item)" class="bg-[#131921] hover:bg-slate-800 text-white px-3 py-1.5 rounded-md text-xs font-semibold transition">Add</button>
                         </div>
                     </div>
                 </template>
             </div>
 
-            <!-- Sticky Custom Kit Summary Bar -->
-            <div class="fixed bottom-0 left-0 right-0 bg-slate-900/95 backdrop-blur text-white border-t border-slate-800 p-4 z-30 shadow-2xl">
-                <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-                    <div>
-                        <p class="text-xs text-slate-400">Custom Kit Summary</p>
-                        <p class="text-lg font-bold"><span x-text="customKitCount"></span> Items Selected | Running Total: <span class="text-amber-400 font-black">£<span x-text="customKitTotal.toFixed(2)"></span></span></p>
-                    </div>
-                    <button @click="addCustomKitToCart()" :disabled="customKitCount === 0" class="bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold px-8 py-3 rounded-xl text-sm transition shadow-sm">
-                        Add Selected Items to Cart
+            <!-- Sticky Custom Box Summary Bar -->
+            <div class="fixed bottom-0 left-0 right-0 bg-[#131921] text-white border-t border-white/15 px-4 py-3 z-30 shadow-2xl">
+                <div class="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <p class="text-sm font-bold">
+                        Custom Box: <span class="text-amber-400" x-text="customKitCount"></span> item(s) · Total: <span class="text-amber-400 font-black">£<span x-text="customKitTotal.toFixed(2)"></span></span>
+                    </p>
+                    <button @click="addCustomKitToCart()" :disabled="customKitCount === 0"
+                            class="bg-amber-400 hover:bg-amber-500 disabled:opacity-50 text-slate-950 font-bold px-6 py-2.5 rounded-md text-xs sm:text-sm transition">
+                        Add Selected Items to Basket
                     </button>
                 </div>
             </div>
         </section>
 
-        <!-- ================= PILLAR 3: SHOP ON AMAZON ================= -->
+        <!-- ================= TAB 3: PARTNER ESSENTIALS ================= -->
         <section x-show="activeTab === 'amazon'" x-transition.opacity>
-            <div class="mb-10 text-center max-w-2xl mx-auto">
-                <span class="text-xs font-bold uppercase tracking-widest bg-orange-100 text-orange-800 px-3 py-1 rounded-full">Amazon Prime Ecosystem</span>
-                <h2 class="text-3xl font-black text-slate-900 mt-3">Supplementary Gear on Amazon</h2>
-                <p class="text-slate-600 mt-2 text-sm">Browse trusted third-party emergency gear. Select items and transfer your entire batch straight to your official Amazon UK basket in one single click.</p>
+            <div class="bg-white border border-slate-200 rounded-md px-5 py-4 mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shadow-sm">
+                <div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-orange-800 bg-orange-100 px-2.5 py-0.5 rounded">Partner Essentials</span>
+                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">Supplementary Gear on Amazon.co.uk</h2>
+                </div>
+                <p class="text-xs text-slate-600 max-w-md">Select gear items and transfer them to your Amazon.co.uk basket in one click.</p>
             </div>
 
-            <!-- Amazon Products Grid -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
-                <template x-for="prod in amazonProducts" :key="prod.asin">
-                    <div class="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col justify-between shadow-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                <template x-for="prod in amazonProducts.filter(p => !searchQuery.trim() || (p.name + ' ' + p.asin + ' ' + p.description).toLowerCase().includes(searchQuery.toLowerCase()))" :key="prod.asin">
+                    <div :class="prod.selected ? 'border-amber-500 ring-2 ring-amber-400/40' : 'border-slate-200'"
+                         class="bg-white rounded-md border overflow-hidden flex flex-col justify-between shadow-sm transition">
                         <div>
-                            <div class="flex items-center justify-between mb-3">
-                                <span class="text-xs font-bold bg-orange-50 text-orange-700 px-2.5 py-1 rounded-md">Amazon UK</span>
-                                <input type="checkbox" x-model="prod.selected" class="w-5 h-5 rounded border-slate-300 text-amber-500 focus:ring-amber-500">
+                            <div class="h-40 bg-slate-100 overflow-hidden border-b border-slate-100">
+                                <img :src="prod.image_url" :alt="prod.name" class="w-full h-full object-cover">
                             </div>
-                            <h4 class="font-bold text-slate-900" x-text="prod.name"></h4>
-                            <p class="text-xs text-slate-500 mt-2" x-text="prod.description"></p>
+                            <div class="p-4">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-[10px] font-bold bg-orange-50 text-orange-800 px-2 py-0.5 rounded">Amazon.co.uk</span>
+                                    <span class="text-[10px] font-mono text-slate-400" x-text="prod.asin"></span>
+                                </div>
+                                <h4 class="font-bold text-sm text-slate-900 leading-snug" x-text="prod.name"></h4>
+                                <p class="text-xs text-slate-500 mt-1.5 line-clamp-2" x-text="prod.description"></p>
+                            </div>
                         </div>
-                        <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-                            <span class="text-lg font-black text-slate-900">£<span x-text="prod.price.toFixed(2)"></span></span>
-                            <a :href="'https://www.amazon.co.uk/dp/' + prod.asin" target="_blank" class="text-xs font-semibold text-amber-600 hover:underline">View on Amazon &rarr;</a>
+                        <div class="px-4 pb-4 pt-3 border-t border-slate-100">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-lg font-black text-slate-900">£<span x-text="prod.price.toFixed(2)"></span></span>
+                                <a :href="'https://www.amazon.co.uk/dp/' + prod.asin + '?tag=bereadyuk-21'" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-amber-700 hover:underline">View &rarr;</a>
+                            </div>
+                            <button @click="prod.selected = !prod.selected"
+                                    :class="prod.selected ? 'bg-amber-400 text-slate-950 hover:bg-amber-500' : 'bg-[#131921] text-white hover:bg-slate-800'"
+                                    class="w-full py-2 rounded-md text-xs font-bold transition">
+                                <span x-text="prod.selected ? '✓ Selected for Transfer' : '+ Select for Amazon Basket'"></span>
+                            </button>
                         </div>
                     </div>
                 </template>
             </div>
 
-            <!-- Single-Click Multi-Item Transfer Bar -->
-            <div class="bg-amber-50 border border-amber-200 rounded-3xl p-8 text-center max-w-3xl mx-auto shadow-sm">
-                <h3 class="text-xl font-bold text-slate-900 mb-2">Ready to Checkout on Amazon?</h3>
-                <p class="text-xs text-slate-600 mb-6 max-w-lg mx-auto">Select any of the supplementary gear items above and transfer them all simultaneously into your official Amazon UK basket. <span class="font-medium text-slate-700">As an Amazon Associate I earn from qualifying purchases.</span></p>
-                <button @click="transferAmazonCart()" class="bg-[#FF9900] hover:bg-[#e68a00] text-slate-950 font-bold px-8 py-4 rounded-xl text-sm transition shadow-sm inline-flex items-center gap-2">
-                    <span>🛒 Transfer Selected Items to Amazon.co.uk Basket</span>
+            <div class="bg-white border border-amber-300 rounded-md p-5 text-center shadow-sm">
+                <p class="text-xs text-slate-600 mb-3">As an Amazon Associate I earn from qualifying purchases.</p>
+                <button @click="transferAmazonCart()"
+                        :disabled="amazonSelectedCount === 0"
+                        class="bg-amber-400 hover:bg-amber-500 disabled:opacity-50 text-slate-950 font-bold px-6 py-3 rounded-md text-sm transition">
+                    🛒 Transfer <span x-text="amazonSelectedCount"></span> Selected Item(s) to Amazon.co.uk Basket
                 </button>
             </div>
         </section>
-
     </main>
 
     <!-- ================= BUNDLE DETAILS MODAL ================= -->
-    <div x-show="selectedBundle" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" style="display: none;">
-        <div @click.outside="selectedBundle = null" class="bg-white rounded-3xl max-w-xl w-full p-8 shadow-2xl relative">
-            <button @click="selectedBundle = null" class="absolute top-6 right-6 text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+    <div x-show="selectedBundle" x-cloak class="fixed inset-0 bg-slate-950/60 z-50 flex items-center justify-center p-4">
+        <div @click.outside="selectedBundle = null" class="bg-white rounded-xl max-w-xl w-full p-6 shadow-2xl relative border border-slate-200">
+            <button @click="selectedBundle = null" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 font-bold text-lg">&times;</button>
 
-            <span class="text-xs font-bold uppercase tracking-widest bg-blue-100 text-blue-800 px-3 py-1 rounded-full" x-text="selectedBundle?.category"></span>
-            <h3 class="text-2xl font-black text-slate-900 mt-3" x-text="selectedBundle?.title"></h3>
-            <p class="text-slate-600 text-sm mt-1" x-text="selectedBundle?.tagline"></p>
+            <span class="text-[11px] font-bold uppercase tracking-wider bg-blue-100 text-blue-800 px-2.5 py-0.5 rounded" x-text="selectedBundle?.category"></span>
+            <h3 class="text-xl font-black text-slate-900 mt-2" x-text="selectedBundle?.title"></h3>
+            <p class="text-slate-600 text-xs sm:text-sm mt-1" x-text="selectedBundle?.tagline"></p>
 
-            <div class="mt-6">
-                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Included Kit Items</h4>
-                <div class="space-y-3 max-h-64 overflow-y-auto pr-1">
+            <div class="mt-5">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Included Items</h4>
+                <div class="space-y-2 max-h-60 overflow-y-auto pr-1">
                     <template x-for="item in selectedBundle?.items" :key="item.id">
-                        <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
-                            <div class="flex items-center gap-3">
-                                <img x-show="item.image_url" :src="item.image_url" :alt="item.name" class="w-12 h-12 rounded-lg object-cover border border-slate-200">
-                                <div>
-                                    <p class="font-bold text-sm text-slate-900" x-text="item.name"></p>
-                                    <p class="text-xs text-slate-500" x-text="item.description"></p>
-                                </div>
+                        <div class="flex items-center justify-between p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+                            <div>
+                                <p class="font-bold text-xs sm:text-sm text-slate-900" x-text="item.name"></p>
+                                <p class="text-xs text-slate-500" x-text="item.description"></p>
                             </div>
-                            <span class="font-bold text-sm text-amber-600">£<span x-text="item.individual_price.toFixed(2)"></span></span>
+                            <span class="font-bold text-xs sm:text-sm text-amber-700">£<span x-text="item.individual_price.toFixed(2)"></span></span>
                         </div>
                     </template>
                 </div>
             </div>
 
-            <div class="mt-8 pt-6 border-t border-slate-100 flex items-center justify-between">
+            <div class="mt-6 pt-4 border-t border-slate-200 flex items-center justify-between">
                 <div>
-                    <p class="text-xs text-slate-400">Total Price</p>
+                    <p class="text-xs text-slate-500">Bundle Price</p>
                     <p class="text-2xl font-black text-slate-900">£<span x-text="selectedBundle?.bundle_price.toFixed(2)"></span></p>
                 </div>
-                <button @click="addBundleToCart(selectedBundle); selectedBundle = null" class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-8 py-3 rounded-xl text-sm transition">
-                    Add Combo to Cart
+                <button @click="addBundleToCart(selectedBundle); selectedBundle = null" class="bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold px-6 py-2.5 rounded-md text-sm transition">
+                    Add to Basket
                 </button>
             </div>
         </div>
     </div>
-    
-    <!-- ================= CART DRAWER ================= -->
-    <div x-show="cartOpen" class="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-sm" x-transition.opacity style="display: none;">
-        <div class="bg-white w-full max-w-md h-full p-6 flex flex-col justify-between shadow-2xl" x-transition>
-            <div>
-                <div class="flex items-center justify-between pb-6 border-b border-slate-200">
-                    <h3 class="text-xl font-bold text-slate-900">Your Shopping Cart</h3>
-                    <button @click="cartOpen = false" class="text-slate-400 hover:text-slate-600 font-bold text-xl">&times;</button>
+
+    <!-- ================= AUTH MODAL (LOGIN / REGISTER) ================= -->
+    <div x-show="authModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+        <div @click.outside="authModalOpen = false" class="bg-white w-full max-w-md rounded-xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="bg-[#232f3e] text-white px-6 py-4 flex items-center justify-between">
+                <div>
+                    <h2 class="text-base font-black" x-text="authMode === 'login' ? 'Sign In to rare-goods.uk' : 'Create rare-goods.uk Account'"></h2>
+                    <p class="text-xs text-slate-300">UK delivery postcode &amp; account session</p>
+                </div>
+                <button @click="authModalOpen = false" class="text-slate-300 hover:text-white text-xl font-bold">&times;</button>
+            </div>
+
+            <div class="px-6 pt-4 flex gap-2">
+                <button @click="authMode = 'login'; authError = ''" :class="authMode === 'login' ? 'bg-[#131921] text-white' : 'bg-slate-100 text-slate-700'" class="flex-1 py-2 rounded-md text-xs font-bold transition">Sign In</button>
+                <button @click="authMode = 'register'; authError = ''" :class="authMode === 'register' ? 'bg-[#131921] text-white' : 'bg-slate-100 text-slate-700'" class="flex-1 py-2 rounded-md text-xs font-bold transition">Create Account</button>
+            </div>
+
+            <form @submit.prevent="submitAuth()" class="p-6 space-y-3.5">
+                <div x-show="authError" class="bg-red-50 border border-red-200 text-red-700 text-xs font-medium px-3 py-2 rounded-md" x-text="authError"></div>
+
+                <div x-show="authMode === 'register'">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Full Name</label>
+                    <input type="text" x-model="authForm.full_name" :required="authMode === 'register'" placeholder="Amina Patel" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-amber-500">
                 </div>
 
-                <div class="py-6 space-y-4 max-h-[60vh] overflow-y-auto">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Email Address</label>
+                    <input type="email" x-model="authForm.email" required placeholder="you@rare-goods.uk" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-amber-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Password</label>
+                    <input type="password" x-model="authForm.password" required minlength="8" placeholder="At least 8 characters" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-amber-500">
+                </div>
+
+                <div x-show="authMode === 'register'">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">UK Postcode (Optional)</label>
+                    <input type="text" x-model="authForm.postcode" placeholder="G20 9BG" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm uppercase focus:outline-none focus:border-amber-500">
+                </div>
+
+                <button type="submit" :disabled="authLoading" class="w-full bg-amber-400 hover:bg-amber-500 disabled:opacity-50 text-slate-950 font-bold py-2.5 rounded-md text-sm transition">
+                    <span x-show="!authLoading" x-text="authMode === 'login' ? 'Sign In' : 'Create Account'"></span>
+                    <span x-show="authLoading">Please wait...</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= BASKET DRAWER ================= -->
+    <div x-show="cartOpen" x-cloak class="fixed inset-0 z-50 flex justify-end bg-slate-950/60">
+        <div @click.outside="cartOpen = false" class="bg-white w-full max-w-md h-full p-5 flex flex-col justify-between shadow-2xl">
+            <div>
+                <div class="flex items-center justify-between pb-4 border-b border-slate-200">
+                    <h3 class="text-lg font-black text-slate-900">Your Basket</h3>
+                    <button @click="cartOpen = false" class="text-slate-400 hover:text-slate-700 font-bold text-xl">&times;</button>
+                </div>
+
+                <div class="py-4 space-y-3 max-h-[60vh] overflow-y-auto">
                     <template x-for="(item, index) in cart" :key="index">
-                        <div class="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                        <div class="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200">
                             <div>
-                                <p class="font-semibold text-sm text-slate-900" x-text="item.title"></p>
+                                <p class="font-semibold text-xs sm:text-sm text-slate-900" x-text="item.title"></p>
                                 <p class="text-xs text-slate-500">Qty: <span x-text="item.quantity"></span></p>
                             </div>
                             <div class="text-right">
                                 <p class="font-bold text-sm text-slate-900">£<span x-text="(item.price * item.quantity).toFixed(2)"></span></p>
-                                <button @click="removeFromCart(index)" class="text-xs text-red-500 hover:underline">Remove</button>
+                                <button @click="removeFromCart(index)" class="text-xs text-red-600 hover:underline">Remove</button>
                             </div>
                         </div>
                     </template>
-                    <p x-show="cart.length === 0" class="text-center text-slate-400 py-10 text-sm">Your cart is currently empty.</p>
+                    <p x-show="cart.length === 0" class="text-center text-slate-400 py-10 text-sm">Your basket is currently empty.</p>
                 </div>
             </div>
 
-            <div class="pt-6 border-t border-slate-200">
-                <div class="flex justify-between items-center mb-4">
-                    <span class="text-sm font-semibold text-slate-600">Subtotal</span>
+            <div class="pt-4 border-t border-slate-200">
+                <div x-show="user" class="mb-3 text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-md px-3 py-2">
+                    Checking out as <strong x-text="user?.full_name"></strong> (<span x-text="user?.email"></span>)<span x-show="user?.postcode"> · <strong x-text="user?.postcode"></strong></span>
+                </div>
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-sm font-semibold text-slate-700">Subtotal</span>
                     <span class="text-xl font-black text-slate-900">£<span x-text="cartTotal.toFixed(2)"></span></span>
                 </div>
-                <button @click="checkoutDirect()" :disabled="cart.length === 0" class="w-full bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold py-3.5 rounded-xl text-sm transition shadow-sm">
-                    Proceed to Secure Checkout (Stripe)
+                <button @click="checkoutDirect()" :disabled="cart.length === 0" class="w-full bg-amber-400 hover:bg-amber-500 disabled:opacity-50 text-slate-950 font-bold py-3 rounded-md text-sm transition">
+                    Proceed to Checkout
                 </button>
             </div>
         </div>
     </div>
 
     <!-- Footer -->
-    <footer class="bg-white border-t border-slate-200 py-8 text-center text-xs text-slate-500">
-        <p>&copy; 2026 Be Ready UK. All rights reserved. Aligned with GOV.UK & British Red Cross guidance.</p>
+    <footer class="bg-[#232f3e] text-slate-300 py-6 text-center text-xs mt-8">
+        <p>&copy; 2026 rare-goods.uk · Specialty Food Imports &amp; UK Emergency Preparedness.</p>
     </footer>
-
-    <!-- Alpine App Logic -->
-    <script>
-        function storeApp() {
-            return {
-                activeTab: 'combos',
-                cartOpen: false,
-                modalOpen: false,
-                selectedBundle: null,
-                cart: [],
-                customQuantities: {},
-                bundles: [],
-                inventoryItems: [],
-                amazonProducts: [
-                    { asin: 'B07XYZ1234', name: 'Emergency Hand-Crank NOAA Weather Radio', description: 'LED Flashlight, 2000mAh Power Bank & SOS Alarm.', price: 29.99, selected: false },
-                    { asin: 'B08ABC5678', name: 'Water Purification Tablets (50 Pack)', description: 'Treats up to 50 liters of questionable emergency water sources.', price: 11.50, selected: false },
-                    { asin: 'B09DEF9012', name: 'Heavy-Duty Thermal Emergency Blankets (4 Pack)', description: 'Retains 90% of body heat in severe weather conditions.', price: 9.99, selected: false }
-                ],
-
-                async init() {
-                    // 1. Fetch Ready-Made Combos from PostgreSQL
-                    try {
-                        const res = await fetch('/api/v1/bundles');
-                        if (res.ok) {
-                            const data = await res.json();
-                            if (Array.isArray(data) && data.length > 0) {
-                                this.bundles = data;
-                            }
-                        }
-                    } catch (e) {
-                        console.error('Failed to load bundles:', e);
-                    }
-
-                    // Fallback combos if database is empty
-                    if (this.bundles.length === 0) {
-                        this.bundles = [
-                            {
-                                id: 'b1',
-                                title: '7 Must Have Essentials',
-                                category: 'Emergency Preparedness Kits',
-                                tagline: 'Immediate 72-hour evacuation & survival basics.',
-                                bundle_price: 49.99,
-                                items: [
-                                    {id:'i1', name:'Trauma First Aid Kit', description:'Compact CE-certified field medical pouch', individual_price:15.00},
-                                    {id:'i2', name:'Collapsible Water Container', description:'10L BPA-free heavy-duty jerry can', individual_price:12.50}
-                                ]
-                            },
-                            {
-                                id: 'b2',
-                                title: '12 The Necessary Home Kit',
-                                category: 'Home Safety Kits',
-                                tagline: 'Robust shelter-in-place resilience for utility and power outages.',
-                                bundle_price: 99.99,
-                                items: [
-                                    {id:'i3', name:'Solar Power Bank 20000mAh', description:'Waterproof dual-USB rugged charger', individual_price:39.99},
-                                    {id:'i4', name:'Emergency Food Rations', description:'3600kcal long-life high energy bars', individual_price:8.50}
-                                ]
-                            },
-                            {
-                                id: 'b3',
-                                title: '19 I Am Ready Family Pack',
-                                category: 'Family Essentials',
-                                tagline: 'Comprehensive multi-week defense and household survival configuration.',
-                                bundle_price: 179.99,
-                                items: [
-                                    {id:'i5', name:'LED Rechargeable Headlamp', description:'Multi-mode hands-free head torch', individual_price:14.99},
-                                    {id:'i6', name:'Thermal Mylar Blankets', description:'Pack of 4 heavy-duty weather blankets', individual_price:9.99}
-                                ]
-                            }
-                        ];
-                    }
-
-                    // 2. Fetch real Build Your Own Kit items from PostgreSQL
-                    try {
-                        const itemRes = await fetch('/api/v1/items');
-                        if (itemRes.ok) {
-                            const itemData = await itemRes.json();
-                            if (Array.isArray(itemData) && itemData.length > 0) {
-                                this.inventoryItems = itemData;
-                            }
-                        }
-                    } catch (e) {
-                        console.error('Failed to load BYOK items:', e);
-                    }
-
-                    // Fallback items only if /api/v1/items fails
-                    if (this.inventoryItems.length === 0) {
-                        this.inventoryItems = [
-                            { id: 'i1', name: 'First Aid Kit', category: 'First Aid', description: 'Compact trauma & bandage kit', individual_price: 15.00 },
-                            { id: 'i2', name: 'Water Container (10L)', category: 'Water & Hydration', description: 'Collapsible BPA-free jerry can', individual_price: 12.50 }
-                        ];
-                    }
-
-                    // 3. Fetch Amazon Products from PostgreSQL (if fetchAmazonProducts exists)
-                    if (typeof this.fetchAmazonProducts === 'function') {
-                        await this.fetchAmazonProducts();
-                    }
-                },
-
-                openBundleModal(bundle) {
-                    this.selectedBundle = bundle;
-                    this.modalOpen = true;
-                },
-
-                get cartCount() {
-                    return this.cart.reduce((sum, item) => sum + item.quantity, 0);
-                },
-
-                get cartTotal() {
-                    return this.cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-                },
-
-                addBundleToCart(bundle) {
-                    const existing = this.cart.find(i => i.id === bundle.id);
-                    if (existing) {
-                        existing.quantity++;
-                    } else {
-                        this.cart.push({ id: bundle.id, title: bundle.title, price: bundle.bundle_price, quantity: 1 });
-                    }
-                    this.cartOpen = true;
-                },
-
-                getCustomQty(itemId) {
-                    return this.customQuantities[itemId] || 0;
-                },
-
-                updateCustomQty(item, delta) {
-                    const current = this.customQuantities[item.id] || 0;
-                    const next = Math.max(0, current + delta);
-                    this.customQuantities[item.id] = next;
-                },
-
-                addToCustomKit(item) {
-                    if (!this.customQuantities[item.id]) {
-                        this.customQuantities[item.id] = 1;
-                    }
-                },
-
-                get customKitCount() {
-                    return Object.values(this.customQuantities).reduce((a, b) => a + b, 0);
-                },
-
-                get customKitTotal() {
-                    return Object.entries(this.customQuantities).reduce((sum, [id, qty]) => {
-                        const item = this.inventoryItems.find(i => i.id === id);
-                        return sum + (item ? item.individual_price * qty : 0);
-                    }, 0);
-                },
-
-                addCustomKitToCart() {
-                    const itemsToAdd = Object.entries(this.customQuantities).filter(([id, qty]) => qty > 0);
-                    if (itemsToAdd.length === 0) return;
-
-                    let titleParts = itemsToAdd.map(([id, qty]) => {
-                        const item = this.inventoryItems.find(i => i.id === id);
-                        return `${qty}x ${item.name}`;
-                    });
-
-                    this.cart.push({
-                        id: 'custom-' + Date.now(),
-                        title: 'Custom Kit: ' + titleParts.join(', '),
-                        price: this.customKitTotal,
-                        quantity: 1
-                    });
-
-                    this.customQuantities = {};
-                    this.cartOpen = true;
-                },
-
-                removeFromCart(index) {
-                    this.cart.splice(index, 1);
-                },
-
-                async transferAmazonCart() {
-                    const selected = this.amazonProducts.filter(p => p.selected);
-                    if (selected.length === 0) {
-                        alert('Please select at least one Amazon product first.');
-                        return;
-                    }
-
-                    // Build multi-item Amazon UK URL
-                    let url = 'https://www.amazon.co.uk/gp/aws/cart/add.html?tag=bereadyuk-21';
-                    selected.forEach((prod, index) => {
-                        const i = index + 1;
-                        url += `&ASIN.${i}=${prod.asin}&Quantity.${i}=1`;
-                    });
-
-                    window.open(url, '_blank', 'noopener,noreferrer');
-                },
-
-                checkoutDirect() {
-                    alert('Redirecting to secure Stripe Checkout...');
-                }
-            }
-        }
-    </script>
 </body>
 </html>

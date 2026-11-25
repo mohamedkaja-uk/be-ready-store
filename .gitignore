@@ -1,0 +1,8 @@
+
+# Binaries, IDE & OS files
+be-ready-store
+*.exe
+*.test
+.idea/
+.DS_Store
+static/.DS_Store

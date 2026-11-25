@@ -18,7 +18,7 @@ func main() {
 
 	// Serve the storefront UI at the root URL
 	r.StaticFile("/", "./static/index.html")
-
+    r.Static("/js", "./static/js")
 	// API routes
 	v1 := r.Group("/api/v1")
 	{
