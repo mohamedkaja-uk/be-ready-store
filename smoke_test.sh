@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-AUTH_URL="${AUTH_URL:-https://auth-service-xyzpl3soya-nw.a.run.app}"
-STORE_URL="${STORE_URL:-https://rare-goods.uk}"
+AUTH_URL="${AUTH_URL:-https://auth-service-820188891789.europe-west2.run.app}"
+STORE_URL="${STORE_URL:-https://be-ready-store.onrender.com}"
 TEST_EMAIL="${TEST_EMAIL:-}"
 TEST_PASSWORD="${TEST_PASSWORD:-}"
-ORIGIN_HEADER="${ORIGIN_HEADER:-https://rare-goods.uk}"
+ORIGIN_HEADER="${ORIGIN_HEADER:-https://be-ready-store.onrender.com}"
 
 pass() { printf '[PASS] %s\n' "$1"; }
 fail() { printf '[FAIL] %s\n' "$1" >&2; exit 1; }
 
-# 1. Auth service healthz
-HEALTH_STATUS="$(curl -s -o /dev/null -w '%{http_code}' "${AUTH_URL}/healthz")"
-[[ "$HEALTH_STATUS" == "200" ]] && pass "GET /healthz -> 200" || fail "GET /healthz -> ${HEALTH_STATUS}"
+# 1. Auth service reachability (/api/v1/auth/me rejects missing token with 401)
+AUTH_REACH_STATUS="$(curl -s -o /dev/null -w '%{http_code}' "${AUTH_URL}/api/v1/auth/me")"
+[[ "$AUTH_REACH_STATUS" == "401" ]] && pass "GET /api/v1/auth/me (unauth) -> 401" || fail "GET /api/v1/auth/me (unauth) -> ${AUTH_REACH_STATUS}"
 
 # 2. Storefront root UI
 STORE_STATUS="$(curl -s -o /dev/null -w '%{http_code}' "${STORE_URL}/")"

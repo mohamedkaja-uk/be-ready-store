@@ -1,4 +1,4 @@
-const AUTH_API_BASE = 'https://auth-service-xyzpl3soya-nw.a.run.app/api/v1/auth';
+const AUTH_API_BASE = 'https://auth-service-820188891789.europe-west2.run.app/api/v1/auth';
 const AUTH_TOKEN_KEY = 'rg_token';
 
 function createAuthMixin() {
