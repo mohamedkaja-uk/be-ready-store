@@ -70,6 +70,9 @@ defer db.Close()
 db.SetMaxOpenConns(10)
 db.SetMaxIdleConns(5)
 db.SetConnMaxLifetime(30 * time.Minute)
+resetStore := NewPGPasswordResetStore(db)
+resetSender := LogResetTokenSender{}
+
 if err := db.Ping(); err != nil {
 log.Fatalf("database ping failed: %v", err)
 }
@@ -77,6 +80,8 @@ log.Fatalf("database ping failed: %v", err)
 mux := http.NewServeMux()
 mux.HandleFunc("POST /api/v1/auth/register", handleRegister)
 mux.HandleFunc("POST /api/v1/auth/login", handleLogin)
+mux.HandleFunc("POST /api/v1/auth/forgot-password", ForgotPasswordHandler(resetStore, resetSender, time.Now))
+mux.HandleFunc("POST /api/v1/auth/reset-password", ResetPasswordHandler(resetStore, time.Now))
 mux.Handle("GET /api/v1/auth/me", requireAuth(http.HandlerFunc(handleMe)))
 mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 w.WriteHeader(http.StatusOK)
@@ -115,98 +120,104 @@ return out
 }
 
 func handleRegister(w http.ResponseWriter, r *http.Request) {
-var req RegisterRequest
-if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
-writeJSONError(w, "invalid request body", http.StatusBadRequest)
-return
-}
+	var req RegisterRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
+		writeJSONError(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
 
-req.FullName = strings.TrimSpace(req.FullName)
-req.Email = strings.ToLower(strings.TrimSpace(req.Email))
-req.Postcode = strings.ToUpper(strings.TrimSpace(req.Postcode))
+	req.FullName = strings.TrimSpace(req.FullName)
+	req.Postcode = strings.ToUpper(strings.TrimSpace(req.Postcode))
 
-if req.FullName == "" || req.Email == "" || !strings.Contains(req.Email, "@") || len(req.Password) < 8 {
-writeJSONError(w, "name, valid email, and password (8+ chars) are required", http.StatusBadRequest)
-return
-}
+	email, err := NormalizeAndValidateEmail(req.Email)
+	if err != nil {
+		writeJSONError(w, "please enter a valid email address", http.StatusBadRequest)
+		return
+	}
+	req.Email = email
 
-hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), 12)
-if err != nil {
-writeJSONError(w, "failed to process password", http.StatusInternalServerError)
-return
-}
+	if req.FullName == "" || len(req.Password) < 8 {
+		writeJSONError(w, "name and password (8+ chars) are required", http.StatusBadRequest)
+		return
+	}
 
-var userID string
-err = db.QueryRowContext(
-r.Context(),
-`INSERT INTO users (full_name, email, password_hash, postcode)
- VALUES ($1, $2, $3, $4)
- RETURNING id`,
-req.FullName, req.Email, string(hash), req.Postcode,
-).Scan(&userID)
-if err != nil {
-if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "23505") {
-writeJSONError(w, "an account with this email already exists", http.StatusConflict)
-return
-}
-log.Printf("register db error: %v", err)
-writeJSONError(w, "could not create account", http.StatusInternalServerError)
-return
-}
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), 12)
+	if err != nil {
+		writeJSONError(w, "failed to process password", http.StatusInternalServerError)
+		return
+	}
 
-token, err := signJWT(userID, req.Email)
-if err != nil {
-writeJSONError(w, "failed to issue session token", http.StatusInternalServerError)
-return
-}
+	var userID string
+	err = db.QueryRowContext(
+		r.Context(),
+		`INSERT INTO users (full_name, email, password_hash, postcode)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id`,
+		req.FullName, req.Email, string(hash), req.Postcode,
+	).Scan(&userID)
+	if err != nil {
+		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "23505") {
+			writeJSONError(w, "an account with this email already exists", http.StatusConflict)
+			return
+		}
+		log.Printf("register db error: %v", err)
+		writeJSONError(w, "could not create account", http.StatusInternalServerError)
+		return
+	}
 
-writeJSON(w, http.StatusCreated, AuthResponse{
-Token: token,
-User: UserProfile{
-ID:       userID,
-FullName: req.FullName,
-Email:    req.Email,
-Postcode: req.Postcode,
-},
-})
+	token, err := signJWT(userID, req.Email)
+	if err != nil {
+		writeJSONError(w, "failed to issue session token", http.StatusInternalServerError)
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, AuthResponse{
+		Token: token,
+		User: UserProfile{
+			ID:       userID,
+			FullName: req.FullName,
+			Email:    req.Email,
+			Postcode: req.Postcode,
+		},
+	})
 }
 
 func handleLogin(w http.ResponseWriter, r *http.Request) {
-var req LoginRequest
-if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
-writeJSONError(w, "invalid request body", http.StatusBadRequest)
-return
-}
+	var req LoginRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
+		writeJSONError(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
 
-email := strings.ToLower(strings.TrimSpace(req.Email))
-if email == "" || req.Password == "" {
-writeJSONError(w, "email and password are required", http.StatusBadRequest)
-return
-}
+	email, err := NormalizeAndValidateEmail(req.Email)
+	if err != nil || req.Password == "" {
+		writeJSONError(w, "invalid email or password", http.StatusUnauthorized)
+		return
+	}
 
-var user UserProfile
-var hash string
-err := db.QueryRowContext(
-r.Context(),
-`SELECT id, full_name, email, COALESCE(postcode, ''), password_hash
- FROM users WHERE email = $1`,
-email,
-).Scan(&user.ID, &user.FullName, &user.Email, &user.Postcode, &hash)
-if err != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.Password)) != nil {
-writeJSONError(w, "invalid email or password", http.StatusUnauthorized)
-return
-}
+	var user UserProfile
+	var hash string
+	err = db.QueryRowContext(
+		r.Context(),
+		`SELECT id, full_name, email, COALESCE(postcode, ''), password_hash
+		 FROM users WHERE email = $1`,
+		email,
+	).Scan(&user.ID, &user.FullName, &user.Email, &user.Postcode, &hash)
+	if err != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.Password)) != nil {
+		writeJSONError(w, "invalid email or password", http.StatusUnauthorized)
+		return
+	}
 
-token, err := signJWT(user.ID, user.Email)
-if err != nil {
-writeJSONError(w, "failed to issue session token", http.StatusInternalServerError)
-return
-}
+	token, err := signJWT(user.ID, user.Email)
+	if err != nil {
+		writeJSONError(w, "failed to issue session token", http.StatusInternalServerError)
+		return
+	}
 
-writeJSON(w, http.StatusOK, AuthResponse{
-Token: token,
-User:  user,
-})
+	writeJSON(w, http.StatusOK, AuthResponse{
+		Token: token,
+		User:  user,
+	})
 }
 
 func handleMe(w http.ResponseWriter, r *http.Request) {

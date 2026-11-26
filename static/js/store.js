@@ -10,6 +10,9 @@ function storeApp() {
         customQuantities: {},
         bundles: [],
         inventoryItems: [],
+        orders: [],
+        ordersLoading: false,
+        ordersError: '',
         amazonProducts: [
             {
                 asin: 'B0FHH83BLW',
@@ -44,6 +47,7 @@ function storeApp() {
         async init() {
             if (this.token) {
                 await this.fetchCurrentUser();
+                await this.fetchOrders();
             }
 
             try {
@@ -121,6 +125,48 @@ function storeApp() {
             if (typeof this.fetchAmazonProducts === 'function') {
                 await this.fetchAmazonProducts();
             }
+        },
+
+        async fetchOrders() {
+            this.ordersError = '';
+            if (!this.token) {
+                this.orders = [];
+                return;
+            }
+
+            this.ordersLoading = true;
+            try {
+                const res = await fetch('/api/v1/orders', {
+                    headers: {
+                        Authorization: `Bearer ${this.token}`
+                    }
+                });
+                if (res.status === 401) {
+                    this.orders = [];
+                    return;
+                }
+                if (!res.ok) {
+                    throw new Error('Failed to load orders');
+                }
+                const data = await res.json();
+                this.orders = Array.isArray(data) ? data : (Array.isArray(data.orders) ? data.orders : []);
+            } catch (e) {
+                console.error('Failed to load orders:', e);
+                this.ordersError = 'Could not load order history right now.';
+            } finally {
+                this.ordersLoading = false;
+            }
+        },
+
+        formatOrderDate(isoString) {
+            if (!isoString) return '';
+            const d = new Date(isoString);
+            if (Number.isNaN(d.getTime())) return '';
+            return d.toLocaleDateString('en-GB', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric'
+            });
         },
 
         openBundleModal(bundle) {

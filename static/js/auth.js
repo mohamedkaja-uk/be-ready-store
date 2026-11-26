@@ -25,6 +25,9 @@ function createAuthMixin() {
                 });
                 if (res.ok) {
                     this.user = await res.json();
+                    if (typeof this.fetchOrders === 'function') {
+                        await this.fetchOrders();
+                    }
                 } else {
                     this.logout();
                 }
@@ -36,12 +39,13 @@ function createAuthMixin() {
         async submitAuth() {
             this.authLoading = true;
             this.authError = '';
+            const normalizedEmail = this.authForm.email.trim().toLowerCase();
             const endpoint = this.authMode === 'login' ? '/login' : '/register';
             const payload = this.authMode === 'login'
-                ? { email: this.authForm.email, password: this.authForm.password }
+                ? { email: normalizedEmail, password: this.authForm.password }
                 : {
-                    full_name: this.authForm.full_name,
-                    email: this.authForm.email,
+                    full_name: this.authForm.full_name.trim(),
+                    email: normalizedEmail,
                     password: this.authForm.password,
                     postcode: this.authForm.postcode.trim().toUpperCase()
                 };
@@ -62,6 +66,9 @@ function createAuthMixin() {
                 localStorage.setItem(AUTH_TOKEN_KEY, data.token);
                 this.authModalOpen = false;
                 this.authForm = { full_name: '', email: '', password: '', postcode: '' };
+                if (typeof this.fetchOrders === 'function') {
+                    await this.fetchOrders();
+                }
             } catch (e) {
                 this.authError = 'Network error reaching auth service.';
             } finally {
@@ -72,6 +79,8 @@ function createAuthMixin() {
         logout() {
             this.token = '';
             this.user = null;
+            this.orders = [];
+            this.ordersError = '';
             localStorage.removeItem(AUTH_TOKEN_KEY);
         }
     };
