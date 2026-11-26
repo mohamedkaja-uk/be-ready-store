@@ -32,9 +32,14 @@ func main() {
 
 	r := gin.Default()
 
-	// Serve the storefront UI at the root URL
-	r.StaticFile("/", "./static/index.html")
-	r.Static("/js", "./static/js")
+    	// Health check endpoint
+    	r.GET("/healthz", func(c *gin.Context) {
+    		c.String(200, "ok")
+    	})
+
+    	// Serve the storefront UI at the root URL
+    	r.StaticFile("/", "./static/index.html")
+    	r.Static("/js", "./static/js")
 
 	// API routes
 	v1 := r.Group("/api/v1")
